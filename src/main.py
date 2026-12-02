@@ -20,30 +20,16 @@ from src.api.images import router as router_images
 from src.api.rooms import router as router_rooms
 from src.init import redis_manager
 
-# async def send_email_bookings_today_checkin():
-#     async for db in get_db():
-#         bookings = await db.bookings.get_bookings_with_today_checkin()
-#         print(f"{bookings}")
-#
-# async def run_send_email_regularly():
-#     while True:
-#         await send_email_bookings_today_checkin()
-#         await asyncio.sleep(5)
-
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # При старте ПРИЛОЖЕНИЯ
-    # asyncio.create_task(run_send_email_regularly())
     await redis_manager.connect()
 
     FastAPICache.init(RedisBackend(redis_manager.get_client()), prefix="fastapi-cache")
     yield
     await redis_manager.close()
-    # пРИ ВЫКЛЮЧЕНИИ/ПЕРЕЗАГРУЗКЕ ПРИЛОЖЕНИЯ
 
 
-# app = FastAPI(lifespan=lifespan)
 
 app = FastAPI(
     lifespan=lifespan,

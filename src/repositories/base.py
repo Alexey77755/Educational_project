@@ -1,13 +1,16 @@
 from typing import TypeVar, Generic
 
 from fastapi import HTTPException
+from psycopg.errors import UniqueViolation, ForeignKeyViolation
 from pydantic import BaseModel
 from sqlalchemy import delete, insert, select, update
-from sqlalchemy.exc import MultipleResultsFound
+from sqlalchemy.exc import NoResultFound, IntegrityError,MultipleResultsFound
 
+from src.exceptions import ObjectNotFoundException, UserAlreadyExistsError, ForeignKeyViolationException, \
+    HotelNotFoundHTTPException
 from src.database import Base
 from src.repositories.mappers.base import DataMapper
-from utils.db_manager import DBManager
+
 
 SchemaType = TypeVar("SchemaType", bound=BaseModel)
 DBModelType = TypeVar("DBModelType", bound=Base)
@@ -32,33 +35,52 @@ class BaseRepository(Generic[SchemaType, DBModelType]):
     async def get_one_or_none(self, **filter_by):
         query = select(self.model).filter_by(**filter_by)
         model = await self.session.execute(query)
-        model = model.scalars().one_or_none()
-        if model is None:
-            raise HTTPException(status_code=404, detail="Model not found")
+        try:
+            model = model.scalars().one_or_none()
+        except NoResultFound:
+            raise ObjectNotFoundException
+        return self.mapper.map_to_domain_entity(model)
+
+    async def get_one(self, **filter_by):
+
+        query = select(self.model).filter_by(**filter_by)
+        model = await self.session.execute(query)
+        try:
+            model = model.scalar_one()
+        except NoResultFound:
+            raise ObjectNotFoundException
         return self.mapper.map_to_domain_entity(model)
 
     async def add(self, data: BaseModel):
         add_data_stmt = (
             insert(self.model).values(**data.model_dump()).returning(self.model)
         )
-        # try:
-        result = await self.session.execute(add_data_stmt)
-        model = result.scalars().one()
+        try:
+            result = await self.session.execute(add_data_stmt)
+            model = result.scalars().one()
+            # self.session.flush()
+
+        except NoResultFound:
+            raise ObjectNotFoundException
+
+        except IntegrityError as e:
+            # Проверяем, что это именно нарушение уникальности
+            if isinstance(e.orig, UniqueViolation):
+                raise UserAlreadyExistsError
+
+                # Если это какая-то другая ошибка целостности, пробрасываем её дальше
+            raise
+
+        except Exception as e:
+            # Ловим любые другие непредвиденные ошибки
+            raise
+
         return self.mapper.map_to_domain_entity(model)
-        # except IntegrityError as e:
-        #     await self.session.rollback()
-        #
-        #     error_msg = str(e.orig).lower()
-        #     if "email" in error_msg:
-        #         raise HTTPException(
-        #             status_code=409,
-        #             detail="Пользователь с таким email уже существует"
-        #         )
-        #     raise HTTPException(status_code=409, detail=f"Ошибка: {e.detail}")
+
 
     async def add_bulk(self, data: list[SchemaType]):
         add_data_stmt = insert(self.model).values([item.model_dump() for item in data])
-        # try:
+
         await self.session.execute(add_data_stmt)
 
         # except IntegrityError as e:
@@ -76,14 +98,10 @@ class BaseRepository(Generic[SchemaType, DBModelType]):
         try:
             result = await self.get_one_or_none(**filter_by)
             if result is None:
-                raise HTTPException(
-                    status_code=404, detail=f"Отель с id={filter_by} не найден"
-                )
+                raise HotelNotFoundHTTPException
 
         except MultipleResultsFound:
-            raise HTTPException(
-                status_code=400, detail=f"Отель с id={filter_by} не найден"
-            )
+            raise HotelNotFoundHTTPException
 
         return True
 

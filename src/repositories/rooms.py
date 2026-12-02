@@ -1,13 +1,15 @@
 from datetime import date
 from typing import Protocol
 
-from pydantic import BaseModel
+from psycopg.errors import ForeignKeyViolation
 from sqlalchemy import delete, select, update
+from sqlalchemy.exc import IntegrityError, NoResultFound
 from sqlalchemy.orm import joinedload
 
+from src.exceptions import ForeignKeyViolationException, ObjectNotFoundException
 from src.schemas.rooms import Room, RoomAdd, RoomPatch
 from src.models.rooms import RoomsOrm
-from src.repositories.base import BaseRepository, SchemaType
+from src.repositories.base import BaseRepository
 from src.repositories.mappers.mappers import RoomDataMapper, RoomDataWithRelsMapper
 from src.repositories.utils import rooms_ids_for_booking
 
@@ -48,18 +50,25 @@ class RoomsRepository(BaseRepository[Room, RoomsOrm]):
 
     async def edit(self, data:  RoomAdd | RoomPatch, exclude_unset: bool = False, **filter_by) -> None:
 
-        room_id = filter_by.get("id")
-        if await self.check(hotel_id=data.hotel_id, id=room_id):
-            update_hotel_stmt = (
-                update(self.model)
-                .filter_by(**filter_by)
-                .values(**data.model_dump(exclude_unset=exclude_unset))
-            )
-            await self.session.execute(update_hotel_stmt)
+        # room_id = filter_by.get("id")
+        # if await self.check(hotel_id=data.hotel_id, id=room_id):
+        update_hotel_stmt = (
+            update(self.model)
+            .filter_by(**filter_by)
+            .values(**data.model_dump(exclude_unset=exclude_unset))
+        )
+
+        result=await self.session.execute(update_hotel_stmt)
+
+        if result.rowcount == 0:
+                raise ObjectNotFoundException
 
     async def delete(self, **filter_by) -> None:
         room_id = filter_by.get("id")
         hotel_id = filter_by.get("hotel_id")
-        if await self.check(id=room_id, hotel_id=hotel_id):
-            delete_hotel_stmt = delete(self.model).filter_by(**filter_by)
-            await self.session.execute(delete_hotel_stmt)
+
+        delete_hotel_stmt = delete(self.model).filter_by(**filter_by)
+
+        result= await self.session.execute(delete_hotel_stmt)
+        if result.rowcount == 0:
+            raise ObjectNotFoundException

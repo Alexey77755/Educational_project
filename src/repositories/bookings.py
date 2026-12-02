@@ -4,6 +4,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, insert, select
 from sqlalchemy.exc import IntegrityError
 
+from src.exceptions import AllRoomsAreBookedException
 from src.models.bookings import BookingsOrm
 from src.repositories.base import BaseRepository
 from src.repositories.mappers.mappers import BookingDataMapper
@@ -46,10 +47,7 @@ class BookingsRepository(BaseRepository):
         if data.room_id in rooms_ids_to_book:
             new_booking = await self.add(data)
             return new_booking
-        else:
-            raise HTTPException(
-                status_code=409, detail="Этот номер занят на данные даты"
-            )
+        raise AllRoomsAreBookedException
 
     async def get_bookings_with_today_checkin(self):
         query = select(BookingsOrm).filter(BookingsOrm.date_from == date.today())

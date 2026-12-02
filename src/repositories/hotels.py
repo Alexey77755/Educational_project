@@ -2,6 +2,7 @@ from datetime import date
 
 from sqlalchemy import func, select
 
+from src.exceptions import AllHotelsAreBookedException
 from src.models.hotels import HotelsOrm
 from src.models.rooms import RoomsOrm
 from src.repositories.base import BaseRepository
@@ -46,6 +47,8 @@ class HotelsRepository(BaseRepository):
         # print(hotels_ids_to_get.compile(bind=engine, compile_kwargs={"literal_binds": True}))
         result = await self.session.execute(query)
         hotels_orm: list[HotelsOrm] = result.scalars().all()
+        if not hotels_orm:
+            raise AllHotelsAreBookedException
 
         return [
             HotelDataMapper.map_to_domain_entity(hot) for hot in hotels_orm
