@@ -1,10 +1,9 @@
 from datetime import date
 
-from fastapi import HTTPException
 from sqlalchemy import delete, insert, select
 from sqlalchemy.exc import IntegrityError
 
-from src.exceptions import AllRoomsAreBookedException
+from src.exceptions import ObjectNotFoundException
 from src.models.bookings import BookingsOrm
 from src.repositories.base import BaseRepository
 from src.repositories.mappers.mappers import BookingDataMapper
@@ -47,7 +46,7 @@ class BookingsRepository(BaseRepository):
         if data.room_id in rooms_ids_to_book:
             new_booking = await self.add(data)
             return new_booking
-        raise AllRoomsAreBookedException
+        raise ObjectNotFoundException
 
     async def get_bookings_with_today_checkin(self):
         query = select(BookingsOrm).filter(BookingsOrm.date_from == date.today())
@@ -56,6 +55,6 @@ class BookingsRepository(BaseRepository):
             self.mapper.map_to_domain_entity(booking) for booking in res.scalars().all()
         ]
 
-    async def delete(self) -> None:
-        delete_hotel_stmt = delete(self.model)
+    async def delete(self, **filter_by) -> None:
+        delete_hotel_stmt = delete(self.model).filter_by(**filter_by)
         await self.session.execute(delete_hotel_stmt)

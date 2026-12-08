@@ -9,10 +9,15 @@ from celery.signals import worker_init
 from PIL import Image
 
 from src.database import async_session_maker_null_pool
+from src.logger.my_logger import logger
 from src.tasks.celery_app import celery_instance
 from src.utils.db_manager import DBManager
 
+
 class CeleryTask(Protocol):
+
+    def __call__(self, *args: Any, **kwargs: Any) -> Any:
+        ...
     """Интерфейс задачи: у неё есть .delay и .apply_async."""
     def delay(self, *args: Any, **kwargs: Any) -> AsyncResult:
         ...
@@ -43,6 +48,7 @@ test_task = as_celery_task(_test_task_impl)
 
 @celery_instance.task
 def _resize_image_impl(image_path: str):
+    logger.debug(f"вызывается функция _resize_image_impl с {image_path}")
     sizes = [1000, 100, 30]
     output_folder: str = "src/static/images"
 
@@ -71,7 +77,7 @@ def _resize_image_impl(image_path: str):
                 progressive=True,
             )
 
-        print(
+        logger.info(
             f"Изображение сохранено в следующих размерах: {sizes} в папке {output_folder}"
         )
 
@@ -81,7 +87,7 @@ async def get_bookings_with_today_checkin_helper():
     print("начало")
     async with DBManager(session_factory=async_session_maker_null_pool) as db:
         bookings = await db.bookings.get_bookings_with_today_checkin()
-        print(f"{bookings}")
+        logger.debug(f"{bookings}")
 
 
 @celery_instance.task(name="booking_today_checkin")

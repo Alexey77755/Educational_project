@@ -12,7 +12,7 @@ import pytest_asyncio
 
 from collections.abc import AsyncGenerator
 from typing import Any
-from database import engine_null_pool
+from src.database import engine_null_pool
 from src.api.dependencies import get_db
 from src.schemas.hotels import HotelAdd
 from src.schemas.rooms import RoomAdd
@@ -53,20 +53,20 @@ async def setup_database(check_test_mode):
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
 
-    with aiofiles.open("tests/mock_hotels.json", encoding="utf-8") as file:
+    async with aiofiles.open("tests/mock_hotels.json", encoding="utf-8") as file:
         content = await file.read()
-        hotels = json.load(content)
+        hotels = json.loads(content)
 
-    with aiofiles.open("tests/mock_rooms.json", encoding="utf-8") as file:
+    async with aiofiles.open("tests/mock_rooms.json", encoding="utf-8") as file:
         content = await file.read()
-        rooms = json.load(content)
+        rooms = json.loads(content)
 
-    hotelsSchemas = [HotelAdd.model_validate(hotel) for hotel in hotels]
-    roomsSchemas = [RoomAdd.model_validate(room) for room in rooms]
+    hotels_schemas = [HotelAdd.model_validate(hotel) for hotel in hotels]
+    rooms_schemas = [RoomAdd.model_validate(room) for room in rooms]
 
     async with DBManager(session_factory=async_session_maker_null_pool) as db_:
-        await db_.hotels.add_bulk(hotelsSchemas)
-        await db_.rooms.add_bulk(roomsSchemas)
+        await db_.hotels.add_bulk(hotels_schemas)
+        await db_.rooms.add_bulk(rooms_schemas)
         await db_.commit()
 
 

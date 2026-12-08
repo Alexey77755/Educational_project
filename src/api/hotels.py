@@ -1,14 +1,18 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Query, HTTPException
+from fastapi import APIRouter, Body, HTTPException, Query
 from fastapi.openapi.models import Example
 from fastapi_cache.decorator import cache
 
-from src.exceptions import ObjectNotFoundException, AllHotelsAreBookedException
 from src.api.dependencies import DBDep, PaginationDep
-from src.exceptions import check_date_to_after_date_from, HotelNotFoundHTTPException
-from src.schemas.hotels import HotelAdd, HotelPATCH, Hotel
+from src.exceptions import (
+    AllHotelsAreBookedException,
+     HotelNotFoundHTTPException,
+     ObjectNotFoundException,
+)
+from src.schemas.hotels import Hotel, HotelAdd, HotelPATCH
+from src.services.hotels import HotelService
 
 router = APIRouter(prefix="/hotels", tags=["Отели"])
 
@@ -18,34 +22,30 @@ router = APIRouter(prefix="/hotels", tags=["Отели"])
 async def get_hotels(
         pagination: PaginationDep,
         db: DBDep,
-        date_from: Annotated[date, Query()] = "2026-09-15",
-        date_to: Annotated[date, Query()] = "2026-09-20",
+        date_from: Annotated[date, Query()] = date(2026, 9, 15),
+        date_to: Annotated[date, Query()] = date(2026, 9, 20),
         title: str | None = Query(None, description="Hotel name"),
         location: str | None = Query(None, description="Location"),
 ):
-    per_page = pagination.per_page or 5
-
-    check_date_to_after_date_from(date_from, date_to)
-
     try:
-        hotels: list[Hotel] = await db.hotels.get_filtered_by_time(
-            date_from=date_from,
-            date_to=date_to,
-            location=location,
-            title=title,
-            limit=per_page,
-            offset=per_page * (pagination.page - 1),
+        hotels = await HotelService(db).get_filtered_by_time(
+            pagination,
+            date_from,
+            date_to,
+            title,
+            location,
         )
     except AllHotelsAreBookedException as ex:
         raise HTTPException(status_code=409, detail=ex.detail)
-    return hotels
+
+    return {"status": "Ok", "data": hotels}
 
 
 @router.get("/{hotel_id}")
 @cache(expire=10)
 async def get_hotel(hotel_id: int, db: DBDep):
     try:
-        hotel: Hotel = await db.hotels.get_one(id=hotel_id)
+        hotel: Hotel = await HotelService(db).get_hotels(hotel_id)
     except ObjectNotFoundException:
         raise HotelNotFoundHTTPException
     return hotel
@@ -81,8 +81,7 @@ async def create_hotel(
     # для дебага
     # print(add_hotel_stmt.compile( engine, compile_kwargs={"literal_binds": True}))
     # ========================
-    hotel = await db.hotels.add(hotel_date)
-    await db.commit()
+    hotel: Hotel = await HotelService(db).add_hotel(hotel_date)
     return {"status": "Ok", "data": hotel}
 
 
@@ -93,11 +92,9 @@ async def edit_hotel(
         hotel_date: HotelAdd,
 ):
     try:
-        hotel: Hotel = await db.hotels.get_one(id=hotel_id)
+        await HotelService(db).edit_hotel(hotel_date, hotel_id)
     except ObjectNotFoundException:
         raise HotelNotFoundHTTPException
-    await db.hotels.edit(hotel_date, id=hotel_id)
-    await db.commit()
     return {"status": "Ok"}
 
 
@@ -112,11 +109,9 @@ async def partially_edit_hotel(
         hotel_date: HotelPATCH,
 ):
     try:
-        hotel: Hotel = await db.hotels.get_one(id=hotel_id)
+        await HotelService(db).partially_edit_hotel(hotel_id, hotel_date)
     except ObjectNotFoundException:
         raise HotelNotFoundHTTPException
-    await db.hotels.edit(hotel_date, exclude_unset=True, id=hotel_id)
-    await db.commit()
 
     return {"status": "Ok"}
 
@@ -124,9 +119,8 @@ async def partially_edit_hotel(
 @router.delete("/{hotel_id}")
 async def delete_hotel(db: DBDep, hotel_id: int):
     try:
-        hotel: Hotel = await db.hotels.get_one(id=hotel_id)
+        await HotelService(db).delete_hotel(hotel_id)
     except ObjectNotFoundException:
         raise HotelNotFoundHTTPException
-    await db.hotels.delete(id=hotel_id)
-    await db.commit()
+
     return {"status": "Ok"}

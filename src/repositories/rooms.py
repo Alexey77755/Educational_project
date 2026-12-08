@@ -1,18 +1,15 @@
 from datetime import date
-from typing import Protocol
 
-from psycopg.errors import ForeignKeyViolation
 from sqlalchemy import delete, select, update
-from sqlalchemy.exc import IntegrityError, NoResultFound
+from sqlalchemy.exc import NoResultFound
 from sqlalchemy.orm import joinedload
 
-from src.exceptions import ForeignKeyViolationException, ObjectNotFoundException
-from src.schemas.rooms import Room, RoomAdd, RoomPatch
+from src.exceptions import ObjectNotFoundException
 from src.models.rooms import RoomsOrm
 from src.repositories.base import BaseRepository
 from src.repositories.mappers.mappers import RoomDataMapper, RoomDataWithRelsMapper
 from src.repositories.utils import rooms_ids_for_booking
-
+from src.schemas.rooms import Room, RoomAdd, RoomPatch
 
 
 class RoomsRepository(BaseRepository[Room, RoomsOrm]):
@@ -36,19 +33,22 @@ class RoomsRepository(BaseRepository[Room, RoomsOrm]):
             for model in result.unique().scalars().all()
         ]
 
-    async def get_one_or_none_with_rels(self, **filter_by):
+    async def get_one_with_rels(self, **filter_by):
         query = (
             select(self.model)
             .options(joinedload(self.model.facilities))
             .filter_by(**filter_by)
         )
         model = await self.session.execute(query)
-        model = model.unique().scalars().one_or_none()
-        if model is None:
-            return None
+
+        try:
+            model = model.scalar_one()
+        except NoResultFound:
+            raise ObjectNotFoundException
+
         return RoomDataWithRelsMapper.map_to_domain_entity(model)
 
-    async def edit(self, data:  RoomAdd | RoomPatch, exclude_unset: bool = False, **filter_by) -> None:
+    async def edit(self, data: RoomAdd | RoomPatch, exclude_unset: bool = False, **filter_by) -> None:
 
         # room_id = filter_by.get("id")
         # if await self.check(hotel_id=data.hotel_id, id=room_id):
@@ -58,17 +58,15 @@ class RoomsRepository(BaseRepository[Room, RoomsOrm]):
             .values(**data.model_dump(exclude_unset=exclude_unset))
         )
 
-        result=await self.session.execute(update_hotel_stmt)
+        result = await self.session.execute(update_hotel_stmt)
 
         if result.rowcount == 0:
-                raise ObjectNotFoundException
+            raise ObjectNotFoundException
 
     async def delete(self, **filter_by) -> None:
-        room_id = filter_by.get("id")
-        hotel_id = filter_by.get("hotel_id")
 
         delete_hotel_stmt = delete(self.model).filter_by(**filter_by)
 
-        result= await self.session.execute(delete_hotel_stmt)
+        result = await self.session.execute(delete_hotel_stmt)
         if result.rowcount == 0:
             raise ObjectNotFoundException

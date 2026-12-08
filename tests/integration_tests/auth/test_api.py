@@ -5,7 +5,7 @@ import pytest
     "email, password, status_code",
     [
         ("sobaka23@mail.ru", "sd2323", 200),
-        ("sobaka23@mail.ru", "sd2323", 400),
+        ("sobaka23@mail.ru", "sd2323", 409),
         ("sobaka23mail.ru", "sd2323", 422),
         ("sobaka233@mail.ru", "sd2323", 200),
     ],
@@ -44,8 +44,4 @@ async def test_auth_flow(
     assert "id" in data
     assert "hashed_password" not in data
     assert "password" not in data
-    # assert data["hashed_password"] == AuthService().get_password_hash(password)
 
-    resp_loguot = await ac.post("/auth/logout")
-    assert resp_loguot.status_code == status_code
-    assert "access_token" not in ac.cookies

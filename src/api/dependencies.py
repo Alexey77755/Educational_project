@@ -1,10 +1,15 @@
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Query, Request
+from fastapi import Depends, Query, Request
 from pydantic import BaseModel
-from starlette import status
 
 from src.database import async_session_maker
+from src.exceptions import (
+     DecodeJwtError,
+    DecodeJwtHTTPException,
+     IncorrectTokenError,
+     IncorrectTokenJwtHTTPException,
+)
 from src.services.auth import AuthService
 from src.utils.db_manager import DBManager
 
@@ -16,28 +21,36 @@ class PaginationParams(BaseModel):
 
 PaginationDep = Annotated[PaginationParams, Depends()]
 
+async def get_db():
+    async with DBManager(session_factory=async_session_maker) as db:
+        yield db
 
-def get_token(request: Request) -> str:
-    token = request.cookies.get("access_token", None)
-    if not token:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Вы не предоставили токен доступа",
-        )
+DBDep = Annotated[DBManager, Depends(get_db)]
+
+def get_token(
+        db: DBDep,
+        request: Request) -> str:
+    try:
+        token:str = AuthService(db).get_token(request.cookies)
+    except IncorrectTokenError as ex:
+        raise IncorrectTokenJwtHTTPException from ex
     return token
 
 
-def get_current_user_id(token: str = Depends(get_token)) -> int:
-    data = AuthService().decode_jwt_token(token)
+
+def get_current_user_id(db: DBDep,
+                        token: str = Depends(get_token)) -> int:
+    try:
+        data = AuthService(db).decode_jwt_token(token)
+    except DecodeJwtError as ex:
+        raise DecodeJwtHTTPException from ex
     return data["user_id"]
 
 
 UserIdDeep = Annotated[int, Depends(get_current_user_id)]
 
 
-async def get_db():
-    async with DBManager(session_factory=async_session_maker) as db:
-        yield db
 
 
-DBDep = Annotated[DBManager, Depends(get_db)]
+
+

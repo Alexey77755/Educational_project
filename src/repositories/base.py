@@ -1,22 +1,25 @@
-from typing import TypeVar, Generic
+from typing import Generic, TypeVar
 
-from fastapi import HTTPException
-from psycopg.errors import UniqueViolation, ForeignKeyViolation
+from psycopg.errors import UniqueViolation
 from pydantic import BaseModel
 from sqlalchemy import delete, insert, select, update
-from sqlalchemy.exc import NoResultFound, IntegrityError,MultipleResultsFound
+from sqlalchemy.exc import IntegrityError, MultipleResultsFound, NoResultFound
 
-from src.exceptions import ObjectNotFoundException, UserAlreadyExistsError, ForeignKeyViolationException, \
-    HotelNotFoundHTTPException
 from src.database import Base
+from src.exceptions import (
+    HotelNotFoundHTTPException,
+    ObjectNotFoundException,
+    UserAlreadyExistsError,
+)
+from src.logger.my_logger import logger
 from src.repositories.mappers.base import DataMapper
-
 
 SchemaType = TypeVar("SchemaType", bound=BaseModel)
 DBModelType = TypeVar("DBModelType", bound=Base)
 
+
 class BaseRepository(Generic[SchemaType, DBModelType]):
-    model : type[DBModelType]
+    model: type[DBModelType]
     mapper: type[DataMapper[SchemaType, DBModelType]]
 
     def __init__(self, session):
@@ -35,9 +38,8 @@ class BaseRepository(Generic[SchemaType, DBModelType]):
     async def get_one_or_none(self, **filter_by):
         query = select(self.model).filter_by(**filter_by)
         model = await self.session.execute(query)
-        try:
-            model = model.scalars().one_or_none()
-        except NoResultFound:
+        model = model.scalars().one_or_none()
+        if model is None:
             raise ObjectNotFoundException
         return self.mapper.map_to_domain_entity(model)
 
@@ -65,6 +67,9 @@ class BaseRepository(Generic[SchemaType, DBModelType]):
 
         except IntegrityError as e:
             # Проверяем, что это именно нарушение уникальности
+            logger.exception(
+                f"Не удалось добавить данные в БД, входные данные {data},"
+            )
             if isinstance(e.orig, UniqueViolation):
                 raise UserAlreadyExistsError
 
@@ -73,10 +78,10 @@ class BaseRepository(Generic[SchemaType, DBModelType]):
 
         except Exception as e:
             # Ловим любые другие непредвиденные ошибки
-            raise
+            logger.exception(f"Не знакомая ошибка: Не удалось добавить данные в БД, входные данные {data}")
+            raise e from e
 
         return self.mapper.map_to_domain_entity(model)
-
 
     async def add_bulk(self, data: list[SchemaType]):
         add_data_stmt = insert(self.model).values([item.model_dump() for item in data])
@@ -106,7 +111,7 @@ class BaseRepository(Generic[SchemaType, DBModelType]):
         return True
 
     async def edit(
-        self, data: BaseModel, exclude_unset: bool = False, **filter_by
+            self, data: BaseModel, exclude_unset: bool = False, **filter_by
     ) -> None:
         hotel_id = filter_by.get("id")
         if await self.check(id=hotel_id):

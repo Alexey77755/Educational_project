@@ -1,7 +1,8 @@
-import logging
 from typing import Self, cast
 
 import redis.asyncio as redis
+
+from src.logger.my_logger import logger
 
 
 class RedisManager:
@@ -19,9 +20,9 @@ class RedisManager:
         #     host=self.host,
         #     port=self.port,
         # )
-        logging.info("starting connection to Redis")
+        logger.info("starting connection to Redis")
         client = await redis.Redis(host=self.host, port=self.port)
-        logging.info("successful connection to Redis")
+        logger.info("successful connection to Redis")
         # Явно говорим чекеру: "Это точно Redis, а не None"
         self.redis = cast(redis.Redis, client)
 

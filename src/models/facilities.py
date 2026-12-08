@@ -1,4 +1,5 @@
 from __future__ import annotations
+
 import typing
 
 from sqlalchemy import ForeignKey, String
@@ -16,7 +17,7 @@ class FacilitiesORM(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     title: Mapped[str] = mapped_column(String(100))
 
-    rooms: Mapped[list["RoomsOrm"]] = relationship(
+    rooms: Mapped[list[RoomsOrm]] = relationship(
         secondary="rooms_facilities",
         back_populates="facilities",
     )
