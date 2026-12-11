@@ -13,7 +13,7 @@ docker network create myNetwork
 docker run --name booking_db `
     -p 7777:5432 `
     -e POSTGRES_USER=alex `
-    -e POSTGRES_PASSWORD=12345 `
+    -e POSTGRES_PASSWORD=Wddfd23Eyg2ipk46 `
     -e POSTGRES_DB=booking `
     --network=myNetwork `
     --volume pg-booking-data:/var/lib/postgresql/data `
@@ -39,3 +39,18 @@ docker run --name booking_celery_beat `
     --network=myNetwork `
     booking_image `
     celery --app=src.tasks.celery_app:celery_instance worker -l INFO -B
+
+docker run --name booking_nginx `
+    -v ./nginx.conf:/etc/nginx/nginx.conf `
+    --network=myNetwork `
+    --rm -p 80:80 nginx
+
+docker run --name booking_nginx `
+    -v ${PWD}/nginx.conf:/etc/nginx/nginx.conf `
+    --network=myNetwork `
+    --rm -p 80:80 nginx
+
+docker run --name booking_nginx `
+    -v ./nginx.conf:/etc/nginx/nginx.conf `
+    --network=myNetwork `
+    -p 80:80 nginx
