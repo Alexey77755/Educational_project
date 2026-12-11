@@ -18,6 +18,8 @@ class ObjectNotFoundException(BookingsException):
 class RoomNotFoundException(ObjectNotFoundException):
     detail = "Номер не найден"
 
+class FacilitiesNotFoundException(ObjectNotFoundException):
+    detail = "Удобства не найдены"
 
 class HotelNotFoundException(ObjectNotFoundException):
     detail = "Отель не найден"
@@ -92,3 +94,7 @@ class IncorrectPasswordHTTPException(MyHttpException):
 class AllRoomsAreBookedHTTPException(MyHttpException):
     status_code = 409
     detail = "Не осталось свободных номеров"
+
+class FacilitiesNotFoundHTTPException(ObjectNotFoundException):
+    status_code = 404
+    detail  = "Удобства не найдены в базе данных"

@@ -39,10 +39,15 @@ def setup_event_loop(**kwargs):
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 
-@celery_instance.task
-async def _test_task_impl():
+
+async def _test_task_async_logic():
     await sleep(5)
     print("Закончил")
+
+# Sync-обёртка, которую декорирует Celery
+@celery_instance.task
+def _test_task_impl():
+    asyncio.run(_test_task_async_logic())
 
 test_task = as_celery_task(_test_task_impl)
 

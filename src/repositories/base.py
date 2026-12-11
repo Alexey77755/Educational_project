@@ -88,17 +88,6 @@ class BaseRepository(Generic[SchemaType, DBModelType]):
 
         await self.session.execute(add_data_stmt)
 
-        # except IntegrityError as e:
-        #     await self.session.rollback()
-        #
-        #     error_msg = str(e.orig).lower()
-        #     if "email" in error_msg:
-        #         raise HTTPException(
-        #             status_code=409,
-        #             detail="Пользователь с таким email уже существует"
-        #         )
-        #     raise HTTPException(status_code=409, detail=f"Ошибка: {e.detail}")
-
     async def check(self, **filter_by):
         try:
             result = await self.get_one_or_none(**filter_by)

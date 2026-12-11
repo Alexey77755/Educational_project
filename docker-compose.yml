@@ -1,0 +1,39 @@
+services:
+  services_booking_back:
+    container_name: 'booking_back'
+    build:
+      context: .
+    ports:
+      - "9999:8000"
+    networks:
+      - myNetwork
+    env_file:
+      - .env
+
+  
+  services_booking_celery_worker:
+    container_name: 'booking_celery_worker'
+    build:
+      context: .
+    networks:
+      - myNetwork
+    env_file:
+      - .env
+    command:
+      - "celery --app=src.tasks.celery_app:celery_instance worker -l INFO"
+
+  
+  services_booking_celery_beat:
+    container_name: 'booking_celery_beat'
+    build:
+      context: .
+    networks:
+      - myNetwork
+    env_file:
+      - .env
+    command:
+      - "celery --app=src.tasks.celery_app:celery_instance beat -l INFO"
+
+networks:
+  myNetwork:
+    external: true

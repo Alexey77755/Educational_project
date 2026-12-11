@@ -30,7 +30,7 @@ class HotelService(DBService):
         return hotels
 
     async def get_hotels(self, hotel_id: int) -> Hotel:
-        hotel: Hotel = await self._get_hotel_with_check(hotel_id)
+        hotel: Hotel = await self.get_hotel_with_check(hotel_id)
         return hotel
 
     async def add_hotel(self, hotel_date: HotelAdd) -> Hotel:
@@ -39,17 +39,17 @@ class HotelService(DBService):
         return hotel
 
     async def edit_hotel(self, hotel_date: HotelAdd, hotel_id: int):
-        await self._get_hotel_with_check(hotel_id)
+        await self.get_hotel_with_check(hotel_id)
         await self.db.hotels.edit(hotel_date, id=hotel_id)
         await self.db.commit()
 
     async def partially_edit_hotel(self, hotel_id: int, hotel_date: HotelPATCH, ):
-        await self._get_hotel_with_check(hotel_id)
+        await self.get_hotel_with_check(hotel_id)
         await self.db.hotels.edit(hotel_date, exclude_unset=True, id=hotel_id)
         await self.db.commit()
 
     async def delete_hotel(self,hotel_id: int):
-        await self._get_hotel_with_check(hotel_id)
+        await self.get_hotel_with_check(hotel_id)
         await self.db.hotels.delete(id=hotel_id)
         await self.db.commit()
 
