@@ -43,12 +43,7 @@ docker run --name booking_celery_beat `
 docker run --name booking_nginx `
     -v ./nginx.conf:/etc/nginx/nginx.conf `
     --network=myNetwork `
-    --rm -p 80:80 nginx
-
-docker run --name booking_nginx `
-    -v ${PWD}/nginx.conf:/etc/nginx/nginx.conf `
-    --network=myNetwork `
-    --rm -p 80:80 nginx
+    --rm -p 80:80 ngi
 
 docker run --name booking_nginx `
     -v ./nginx.conf:/etc/nginx/nginx.conf `
