@@ -1,7 +1,7 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Body, Query
+from fastapi import APIRouter, Body, Query, HTTPException, status
 from fastapi_cache.decorator import cache
 
 from src.api.dependencies import DBDep
@@ -54,7 +54,13 @@ async def create_rooms(
         raise HotelNotFoundHTTPException
     except RoomNotFoundException:
         raise RoomNotFoundHTTPException
+    except ValueError as ex:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=str(ex),
+        )
     return {"status": "Ok", "data": room}
+
 
 
 @router.put("/{hotel_id}/Rooms/{room_id}")

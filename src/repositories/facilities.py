@@ -9,6 +9,14 @@ class FacilitiesRepository(BaseRepository):
     model = FacilitiesORM
     mapper = FacilityDataMapper
 
+    async def get_facilities(
+            self, facilities_ids: set[int]
+    ) -> list[int]:
+
+        stmt = select(FacilitiesORM).where(FacilitiesORM.id.in_(facilities_ids))
+        result = await  self.session.execute(stmt)
+        facilities:list[int] = list(result.scalars().all())
+        return facilities
 
 class RoomsFacilitiesRepository(BaseRepository):
     model = RoomsFacilitiesORM
@@ -50,3 +58,4 @@ class RoomsFacilitiesRepository(BaseRepository):
                 self.model.facility_id.in_(facilities_for_delete),
             )
             await self.session.execute(delete_data_stmt)
+

@@ -58,6 +58,8 @@ class RoomService(DBService):
         if room_data.facilities_ids is None:
             return
 
+        await self.get_and_validate_facilities(room_data.facilities_ids)
+
         rooms_facilities_data: list[RoomFacilityAdd] = [
             RoomFacilityAdd(room_id=room.id, facility_id=f_id) for f_id in room_data.facilities_ids
         ]
