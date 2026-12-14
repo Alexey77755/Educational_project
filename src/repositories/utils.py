@@ -6,7 +6,7 @@ from src.models.bookings import BookingsOrm
 from src.models.rooms import RoomsOrm
 
 
-def rooms_ids_for_booking(date_from: date, date_to: date, hotel_id: int | None = None):
+def rooms_ids_for_booking(date_from: date, date_to: date, hotel_id: int | None = None) :
     rooms_count = (
         select(BookingsOrm.room_id, func.count("*").label("room_booked"))
         .select_from(BookingsOrm)

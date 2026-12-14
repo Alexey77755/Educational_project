@@ -8,8 +8,8 @@ from fastapi_cache.decorator import cache
 from src.api.dependencies import DBDep, PaginationDep
 from src.exceptions import (
     AllHotelsAreBookedException,
-     HotelNotFoundHTTPException,
-     ObjectNotFoundException,
+    HotelNotFoundHTTPException,
+    ObjectNotFoundException, NoRoomsInDatabaseException,
 )
 from src.schemas.hotels import Hotel, HotelAdd, HotelPATCH
 from src.services.hotels import HotelService
@@ -35,8 +35,10 @@ async def get_hotels(
             title,
             location,
         )
+    except NoRoomsInDatabaseException as ex:
+        raise HTTPException(status_code=409, detail="Номера для данного отеля отсутствуют в базе данных") from ex
     except AllHotelsAreBookedException as ex:
-        raise HTTPException(status_code=409, detail=ex.detail)
+        raise HTTPException(status_code=409, detail=ex.detail) from ex
 
     return {"status": "Ok", "data": hotels}
 

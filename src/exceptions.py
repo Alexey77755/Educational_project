@@ -18,6 +18,9 @@ class ObjectNotFoundException(BookingsException):
 class RoomNotFoundException(ObjectNotFoundException):
     detail = "Номер не найден"
 
+class NoRoomsInDatabaseException(ObjectNotFoundException):
+    detail = "Номер не найден"
+
 class FacilitiesNotFoundException(ObjectNotFoundException):
     detail = "Удобства не найдены"
 

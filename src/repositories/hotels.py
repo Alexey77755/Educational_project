@@ -2,7 +2,7 @@ from datetime import date
 
 from sqlalchemy import func, select
 
-from src.exceptions import AllHotelsAreBookedException
+from src.exceptions import AllHotelsAreBookedException, NoRoomsInDatabaseException
 from src.models.hotels import HotelsOrm
 from src.models.rooms import RoomsOrm
 from src.repositories.base import BaseRepository
@@ -25,12 +25,17 @@ class HotelsRepository(BaseRepository):
             offset,
     ) -> list[Hotel]:
 
+        has_any_rooms = await self.session.scalar(select(RoomsOrm.id).limit(1))
+        if not has_any_rooms:
+            raise NoRoomsInDatabaseException
+
         rooms_ids_to_get = rooms_ids_for_booking(date_from=date_from, date_to=date_to)
         hotels_ids_to_get = (
             select(RoomsOrm.hotel_id)
             .select_from(RoomsOrm)
             .where(RoomsOrm.id.in_(rooms_ids_to_get))
         )
+
         query = select(HotelsOrm).where(HotelsOrm.id.in_(hotels_ids_to_get))
 
         if location:
