@@ -1,6 +1,7 @@
 # ruff: noqa: I001
 import asyncio
 import json
+import sys
 
 import aiofiles
 from unittest import mock
@@ -18,7 +19,8 @@ from src.schemas.hotels import HotelAdd
 from src.schemas.rooms import RoomAdd
 from src.utils.db_manager import DBManager
 
-asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+if sys.platform == "win32":
+    asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
 
 
 from src.config import settings

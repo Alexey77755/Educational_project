@@ -1,6 +1,8 @@
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
+import asyncio
+import sys
 
 import uvicorn
 from fastapi import FastAPI
@@ -71,6 +73,7 @@ async def custom_swagger_ui_html():
 
 
 if __name__ == "__main__":
+
     uvicorn.run(
         "src.main:app",
         host="0.0.0.0",
